@@ -7,7 +7,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const url = 'https://github.com/zenofirminx-pixel/Pal-apk/releases/download/v1.0/app-debug.apk';
+    const url = 'https://github.com/zenofirminx-pixel/Pal-apk/releases/download/v1.2026.0/app-debug.apk';
 
     const response = await fetch(url, {
       redirect: 'follow'
