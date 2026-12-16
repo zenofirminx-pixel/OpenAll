@@ -35,3 +35,125 @@
 .cta-inner h2{font:800 clamp(30px,4vw,45px)/1.1 Manrope;letter-spacing:-2px;margin:18px 0 0;color:#fff}
 .cta-inner h2 span{color:var(--blue)}
 @media(max-width:760px){.values-grid{grid-template-columns:1fr}.expertise-row{grid-template-columns:28px 32px 1fr;gap:12px;padding:23px 0}.expertise-row>svg{width:20px}.row-tag{grid-column:3;white-space:normal}.expertise-row h2{font-size:16px}.expertise-note{grid-template-columns:1fr;gap:20px}.expertise-note h2{font-size:33px}.cta-inner{align-items:flex-start;flex-direction:column}.cta-band{padding:45px 0}}
+
+/* État du compte OpenAll */
+.nav-account {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: 155px;
+}
+
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #2bd58b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.account-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2bd58b;
+  box-shadow: 0 0 9px rgba(43,213,139,.5);
+}
+
+.nav-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c4c4cc;
+  font-size: 10px;
+}
+
+.nav-logout {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  color: #c4c4cc;
+  background: #101216;
+  border: 1px solid #292929;
+  border-radius: 9px;
+}
+
+.nav-logout:hover,
+.mobile-logout:hover {
+  color: #fff;
+  border-color: var(--blue);
+}
+
+.mobile-account {
+  display: none;
+}
+
+@media(max-width:1000px) {
+  .nav-account {
+    max-width: 110px;
+  }
+
+  .nav-right {
+    gap: 10px;
+  }
+}
+
+@media(max-width:760px) {
+  .mobile-account {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding: 18px 2px 5px;
+    border-top: 1px solid #292929;
+    margin-top: 10px;
+  }
+
+  .mobile-account-info {
+    display: grid;
+    gap: 7px;
+  }
+
+  .mobile-account-info b {
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .mobile-account-info small {
+    color: #92929c;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-account-link,
+  .mobile-logout,
+  .mobile-guest a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #292929;
+    border-radius: 8px;
+    background: #101216;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .mobile-account-link {
+    color: #58a5ff;
+  }
+
+  .mobile-logout {
+    justify-content: flex-start;
+  }
+
+  .mobile-guest a:last-child {
+    color: #58a5ff;
+  }
+}

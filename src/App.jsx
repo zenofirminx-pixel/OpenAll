@@ -55,19 +55,102 @@ function InstallButton({ compact = false }) {
 function Header({ user }) {
   const [menu, setMenu] = useState(false);
   const location = useLocation();
-  useEffect(() => setMenu(false), [location.pathname, location.hash]);
-  const links = [["Accueil", "/"], ["À propos", "/a-propos"], ["Expertises", "/expertises"], ["Nos projets", "/projets"], ["Assistant IA", "/assistant"], ["Contact", "/contact"]];
-  return <header className="header"><div className="nav-shell">
-    <Brand />
-    <nav className={menu ? "nav nav-open" : "nav"} aria-label="Navigation principale">
-      {links.map(([label, to]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
-      <Link className="mobile-nav-cta" to={user ? "/assistant" : "/connexion"}>{user ? "Ouvrir mon espace" : "Espace personnel"}<ArrowUpRight size={16}/></Link>
-    </nav>
-    <div className="nav-right"><InstallButton compact/><Link to={user ? "/assistant" : "/connexion"} className="nav-login">{user ? "Mon espace" : "Connexion"}</Link><Link to={user ? "/assistant" : "/connexion"} className="button button-small">{user ? "Assistant" : "Nous rejoindre"}<ArrowUpRight size={15}/></Link></div>
-    <button className="menu-button" onClick={() => setMenu(v => !v)} aria-label="Ouvrir le menu">{menu ? <X/> : <Menu/>}</button>
-  </div></header>;
-}
 
+  useEffect(() => setMenu(false), [location.pathname, location.hash]);
+
+  const links = [
+    ["Accueil", "/"],
+    ["À propos", "/a-propos"],
+    ["Expertises", "/expertises"],
+    ["Nos projets", "/projets"],
+    ["Assistant IA", "/assistant"],
+    ["Contact", "/contact"]
+  ];
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setMenu(false);
+    } catch (error) {
+      console.error("Erreur de déconnexion :", error);
+      window.alert("Impossible de vous déconnecter. Réessayez.");
+    }
+  };
+
+  const accountName = user?.displayName || user?.email || "Mon compte";
+
+  return (
+    <header className="header">
+      <div className="nav-shell">
+        <Brand />
+
+        <nav className={menu ? "nav nav-open" : "nav"} aria-label="Navigation principale">
+          {links.map(([label, to]) => (
+            <NavLink key={to} to={to} end={to === "/"}>
+              {label}
+            </NavLink>
+          ))}
+
+          {user ? (
+            <div className="mobile-account">
+              <div className="mobile-account-info">
+                <span className="account-status"><i /> Connecté</span>
+                <b>{accountName}</b>
+                {user.email && <small>{user.email}</small>}
+              </div>
+              <Link className="mobile-account-link" to="/assistant">
+                Mon assistant <ArrowUpRight size={16}/>
+              </Link>
+              <button className="mobile-logout" onClick={handleSignOut}>
+                <LogOut size={16}/> Déconnexion
+              </button>
+            </div>
+          ) : (
+            <div className="mobile-account mobile-guest">
+              <Link to="/connexion">Connexion</Link>
+              <Link to="/inscription">Créer un compte <ArrowUpRight size={16}/></Link>
+            </div>
+          )}
+        </nav>
+
+        <div className="nav-right">
+          <InstallButton compact />
+
+          {user ? (
+            <>
+              <div className="nav-account">
+                <span className="account-status"><i /> Connecté</span>
+                <span className="nav-account-name" title={accountName}>{accountName}</span>
+              </div>
+              <Link to="/assistant" className="button button-small">
+                Mon assistant <ArrowUpRight size={15}/>
+              </Link>
+              <button className="nav-logout" onClick={handleSignOut} aria-label="Déconnexion" title="Déconnexion">
+                <LogOut size={17}/>
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/connexion" className="nav-login">Connexion</Link>
+              <Link to="/inscription" className="button button-small">
+                Créer un compte <ArrowUpRight size={15}/>
+              </Link>
+            </>
+          )}
+        </div>
+
+        <button
+          className="menu-button"
+          onClick={() => setMenu(v => !v)}
+          aria-label={menu ? "Fermer le menu" : "Ouvrir le menu"}
+          aria-expanded={menu}
+        >
+          {menu ? <X/> : <Menu/>}
+        </button>
+      </div>
+    </header>
+  );
+}
 function Footer() {
   return <footer className="footer"><div className="container footer-grid">
     <div className="footer-about"><Brand/><p>Des idées ouvertes. Des technologies utiles. De nouvelles possibilités.</p><div className="socials"><a href="https://github.com/zenofirminx-pixel" target="_blank" rel="noreferrer" aria-label="GitHub"><Github size={18}/></a><a href={contactEmail ? `mailto:${contactEmail}` : "#contact"} aria-label="E-mail"><Mail size={18}/></a></div></div>
