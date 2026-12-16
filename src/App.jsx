@@ -1,164 +1,140 @@
-import AssistantDePal from "./components/AssistantDePal.jsx";
-import React, { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, Menu, X, MessageCircle, Sparkles,
-  Users, Camera, Bell, Search, ShieldCheck, BookOpen, Code2, CircleHelp,
-  Smartphone, Globe2, ChevronDown, Check, Mail, Zap, Heart, Send, LockKeyhole
+  ArrowRight, ArrowUpRight, Menu, X, Sparkles, Globe2, Layers3, ShieldCheck,
+  Lightbulb, MessageSquare, Send, Plus, Download, Smartphone, LogIn, LogOut,
+  UserRound, History, Brain, Trash2, Check, AlertCircle, Mail, Building2,
+  Compass, Zap, Github, Linkedin, ChevronRight, Code2, Cpu, Rocket, LockKeyhole,
+  PanelLeftClose, PanelLeftOpen, ThumbsUp, ThumbsDown, Settings2, ExternalLink
 } from "lucide-react";
+import {
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup,
+  onAuthStateChanged, signOut, updateProfile
+} from "firebase/auth";
+import { auth, firebaseConfigured, googleProvider } from "./firebase";
+import { apiRequest, streamAssistant } from "./api";
 
-const DOWNLOAD = "/api/download";
+const BRAND = "OpenAll";
+const contactEmail = import.meta.env.VITE_CONTACT_EMAIL || "";
 
-const features = [
-  { icon: Users, title: "Un fil qui vous ressemble", text: "Retrouvez les publications et les actualités partagées dans votre réseau." },
-  { icon: Camera, title: "Stories & moments", text: "Partagez des instants en images et suivez les moments de votre communauté." },
-  { icon: MessageCircle, title: "Pal Messenger", text: "Discutez avec vos amis dans un espace de messagerie intégré à Pal." },
-  { icon: Sparkles, title: "Pal AI", text: "Un assistant intelligent intégré pour poser vos questions et vous aider au quotidien." },
-  { icon: Bell, title: "Notifications", text: "Gardez un œil sur les interactions et les nouveautés de votre compte." },
-  { icon: Search, title: "Découverte", text: "Recherchez des personnes et explorez les profils de la communauté." }
-];
-
-const docs = [
-  { category: "Démarrer", title: "Installer Pal sur Android", body: "Téléchargez le fichier APK depuis le bouton officiel de cette page. Ouvrez le fichier téléchargé et suivez les instructions Android. Selon les paramètres de votre appareil, Android peut vous demander d'autoriser temporairement l'installation depuis la source utilisée. N'installez que les fichiers provenant d'une source que vous reconnaissez." },
-  { category: "Démarrer", title: "Créer et sécuriser son compte", body: "Utilisez une adresse e-mail à laquelle vous avez accès et choisissez un mot de passe unique. Si Pal vous demande une vérification par e-mail ou une étape de sécurité supplémentaire, suivez les indications affichées dans l'application. Ne communiquez jamais vos codes de vérification à une autre personne." },
-  { category: "Utiliser Pal", title: "Publier et interagir", body: "L'accueil rassemble les publications disponibles dans votre réseau. Selon les fonctionnalités activées dans votre version, vous pouvez publier du contenu, consulter les publications et interagir avec elles. Respectez les autres membres et ne publiez pas d'informations privées sans leur accord." },
-  { category: "Utiliser Pal", title: "Stories", body: "Les stories servent à partager des moments visuels avec votre réseau. Vérifiez le contenu et les personnes qui pourront le voir avant de publier." },
-  { category: "Utiliser Pal", title: "Messages et conversations", body: "Ouvrez l'espace Messages pour retrouver vos conversations. Pal AI est également accessible depuis l'expérience de messagerie. Évitez d'envoyer des informations sensibles dans une conversation." },
-  { category: "Pal AI", title: "Découvrir Pal AI", body: "Pal AI est l'assistant intégré à la plateforme. Vous pouvez lui poser des questions, demander des explications ou de l'aide pour organiser vos idées. Comme tout assistant IA, ses réponses peuvent contenir des erreurs : vérifiez les informations importantes." },
-  { category: "Compte & sécurité", title: "Protéger son compte", body: "Gardez votre mot de passe confidentiel, utilisez un appareil protégé par un verrouillage et ne partagez pas vos codes de connexion. Déconnectez-vous des appareils qui ne vous appartiennent pas. Signalez les comportements suspects par les canaux de support disponibles." }
-];
-
-const faqs = [
-  ["Pal est-il disponible sur iPhone ?", "Cette version du site présente le téléchargement Android (APK). Une disponibilité iOS ne doit pas être considérée comme acquise tant qu'une version officielle n'est pas publiée."],
-  ["Le téléchargement est-il gratuit ?", "Le site fournit le fichier APK de Pal via son endpoint de téléchargement. Consultez les informations affichées dans l'application pour connaître les éventuelles conditions d'utilisation."],
-  ["Pourquoi Android affiche-t-il un avertissement ?", "Android peut afficher un avertissement lorsqu'une application est installée depuis un fichier APK. Vérifiez toujours que le fichier provient du site officiel que vous avez choisi d'utiliser."],
-  ["Comment accéder à Pal AI ?", "Après connexion, Pal AI est accessible depuis l'espace prévu dans l'application. Dans la messagerie, il apparaît dans l'expérience de conversations."],
-  ["Où trouver de l'aide ?", "Consultez la documentation de cette page. Pour une demande nécessitant une réponse de l'équipe, utilisez une adresse de support officielle lorsqu'elle sera publiée."]
-];
-
-function Logo() {
-  return <a className="brand" href="#top" aria-label="Pal, accueil"><span className="brand-mark">P</span><span>al</span></a>;
+function useApkSize() {
+  const [size, setSize] = useState("chargement…");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/download", { method: "HEAD" }).then(response => {
+      const bytes = Number(response.headers.get("content-length") || 0);
+      if (!active) return;
+      setSize(response.ok && bytes > 0 ? `${(bytes / 1024 / 1024).toFixed(1)} Mo` : "indisponible");
+    }).catch(() => { if (active) setSize("indisponible"); });
+    return () => { active = false; };
+  }, []);
+  return size;
 }
 
-function Header() {
-  const [open, setOpen] = useState(false);
-  const links = [["La plateforme", "#platform"], ["Fonctionnalités", "#features"], ["Documentation", "#docs"], ["Protocole", "#protocol"], ["À propos", "#about"]];
-  return <header className="header">
-    <div className="nav wrap">
-      <Logo />
-      <nav className={open ? "nav-links show" : "nav-links"}>
-        {links.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
-      </nav>
-      <a className="btn btn-small nav-download" href={DOWNLOAD}><ArrowDown size={16}/> Télécharger</a>
-      <button className="mobile-toggle" onClick={() => setOpen(!open)} aria-label="Ouvrir le menu">{open ? <X/> : <Menu/>}</button>
-    </div>
-  </header>;
+function Brand({ compact = false }) {
+  return <Link to="/" className={`brand ${compact ? "brand-compact" : ""}`} aria-label="OpenAll, accueil">
+    <span className="brand-symbol"><img src="/icons/openall-192.png" alt="" /></span><span>OpenAll</span>
+  </Link>;
 }
 
-function Hero() {
-  return <section className="hero" id="top">
-    <div className="hero-glow glow-one"></div><div className="hero-glow glow-two"></div>
-    <div className="wrap hero-grid">
-      <div className="hero-copy">
-        <div className="eyebrow"><span className="pulse"></span> LE RÉSEAU SOCIAL QUI RASSEMBLE</div>
-        <h1>Votre réseau.<br/><span>Votre univers.</span></h1>
-        <p className="hero-lead">Les conversations, les moments et l'intelligence artificielle réunis dans un même espace. Entrez dans l'univers Pal.</p>
-        <div className="hero-actions">
-          <a className="btn" href={DOWNLOAD}><ArrowDown size={18}/> Télécharger Pal pour Android</a>
-          <a className="text-link" href="#platform">Explorer la plateforme <ArrowRight size={17}/></a>
-        </div>
-        <div className="hero-meta"><span><Smartphone size={15}/> Android</span><i></i><span>Version 1.0</span><i></i><span>Fichier APK</span></div>
-      </div>
-      <div className="hero-art hero-art-photo" aria-label="Illustration promotionnelle de la communauté Pal">
-        <img src="/images/pal-community.webp" alt="Des amis découvrent Pal sur leurs smartphones" />
-        <div className="photo-badge"><span className="online"></span> Pal Messenger & Pal AI</div>
-      </div>
-    </div>
-    <div className="hero-bottom wrap"><span>CONNECTER LES IDÉES</span><span className="hero-line"></span><span>PARTAGER LES MOMENTS</span><span className="hero-line"></span><span>CRÉER DU LIEN</span></div>
-  </section>;
+function InstallButton({ compact = false }) {
+  const [prompt, setPrompt] = useState(null);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    const before = e => { e.preventDefault(); setPrompt(e); };
+    const done = () => { setInstalled(true); setPrompt(null); };
+    window.addEventListener("beforeinstallprompt", before);
+    window.addEventListener("appinstalled", done);
+    return () => { window.removeEventListener("beforeinstallprompt", before); window.removeEventListener("appinstalled", done); };
+  }, []);
+  if (installed) return <span className="installed-label"><Check size={15}/> Application installée</span>;
+  if (!prompt) return null;
+  return <button className={compact ? "install-compact" : "button button-outline"} onClick={async () => { await prompt.prompt(); await prompt.userChoice; setPrompt(null); }}><img src="/icons/openall-192.png" alt=""/> Installer OpenAll</button>;
 }
 
-function SectionHeading({kicker, title, text, center=true}) {
-  return <div className={`section-heading ${center ? "center" : ""}`}><div className="eyebrow">{kicker}</div><h2>{title}</h2>{text && <p>{text}</p>}</div>;
-}
-
-function Platform() {
-  return <section className="section platform-section" id="platform">
-    <div className="wrap">
-      <SectionHeading kicker="UN ESPACE, PLUSIEURS POSSIBILITÉS" title={<>Tout votre monde<br/><span>au même endroit.</span></>} text="Pal rassemble les outils essentiels pour rester en contact, partager et découvrir."/>
-      <div className="platform-grid">
-        <div className="platform-main panel">
-          <div className="panel-top"><span className="panel-label">PAL MESSENGER</span><span className="live-label"><i/> CONNECTÉ</span></div>
-          <div className="messenger-preview">
-            <div className="chat-list"><b>Messages</b><div className="chat-person active"><div className="avatar av2">M</div><div><b>Maya</b><small>À tout à l'heure !</small></div><em>2</em></div><div className="chat-person"><div className="avatar av3">A</div><div><b>Alex</b><small>Tu as vu ça ?</small></div></div><div className="chat-person"><div className="avatar av4">S</div><div><b>Sam</b><small>Merci beaucoup</small></div></div></div>
-            <div className="chat-window"><div className="chat-title"><div className="avatar av2">M</div><div><b>Maya</b><small>Conversation</small></div></div><div className="bubble bubble-in">Salut ! Tu avances sur ton projet ?</div><div className="bubble bubble-out">Oui, je te montre bientôt ✨</div><div className="bubble bubble-in short">Trop bien !</div><div className="chat-input">Écrire un message… <Send size={14}/></div></div>
-          </div>
-          <div className="panel-caption"><h3>Les échanges au cœur de Pal.</h3><p>Une expérience de messagerie intégrée à votre réseau.</p></div>
-        </div>
-        <div className="platform-side">
-          <div className="ai-feature panel"><img className="ai-robot-image" src="/images/pal-ai.webp" alt="Illustration de Pal AI" /><div className="ai-orb"><Sparkles size={25}/></div><div className="panel-label">VOTRE ASSISTANT</div><h3>La curiosité<br/>a son espace.</h3><p>Pal AI vous accompagne dans vos questions et vos idées.</p><a href="#features" className="round-arrow"><ArrowUpRight/></a></div>
-          <div className="community-card"><div className="community-avatars"><span>J</span><span>M</span><span>A</span><span>+</span></div><b>Un réseau qui grandit</b><p>Retrouvez vos proches et découvrez de nouveaux horizons.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>;
-}
-
-function Features() {
-  return <section className="section features-section" id="features">
-    <div className="wrap"><SectionHeading kicker="L'EXPÉRIENCE PAL" title="Pensé pour vos connexions." text="Chaque espace a son rôle. Ensemble, ils donnent vie à votre univers social."/>
-      <div className="feature-grid">{features.map(({icon:Icon,title,text},i)=><article className="feature-card" key={title}><div className="feature-icon"><Icon size={21}/><span>0{i+1}</span></div><h3>{title}</h3><p>{text}</p><div className="feature-arrow"><ArrowUpRight size={17}/></div></article>)}</div>
-    </div>
-  </section>;
-}
-
-function Docs() {
-  const [active, setActive] = useState("Tous");
-  const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState(0);
-  const categories = ["Tous", ...new Set(docs.map(d=>d.category))];
-  const visible = useMemo(()=>docs.filter(d=>(active==="Tous"||d.category===active) && (d.title+" "+d.body).toLowerCase().includes(query.toLowerCase())),[active,query]);
-  return <section className="section docs-section" id="docs"><div className="wrap">
-    <SectionHeading kicker="CENTRE D'AIDE" title={<>La documentation<br/><span>Pal, simplement.</span></>} text="Retrouvez les informations essentielles pour découvrir et utiliser la plateforme."/>
-    <div className="docs-layout">
-      <aside className="docs-aside"><div className="docs-aside-icon"><BookOpen/></div><h3>Centre de documentation</h3><p>Les premiers repères pour profiter de Pal en toute sérénité.</p><div className="docs-aside-note"><ShieldCheck size={17}/> Conseils de sécurité inclus</div></aside>
-      <div className="docs-content"><div className="docs-search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher dans la documentation…"/></div><div className="doc-tabs">{categories.map(c=><button key={c} className={active===c?"selected":""} onClick={()=>{setActive(c);setExpanded(0)}}>{c}</button>)}</div>
-        <div className="accordion">{visible.map((d,i)=><article className={`doc-item ${expanded===i?"open":""}`} key={d.title}><button onClick={()=>setExpanded(expanded===i?-1:i)}><span><small>{d.category}</small><b>{d.title}</b></span><ChevronDown size={18}/></button>{expanded===i&&<p>{d.body}</p>}</article>)}{visible.length===0&&<p className="empty-state">Aucun résultat. Essayez un autre terme.</p>}</div>
-      </div>
-    </div>
-  </div></section>;
-}
-
-function Protocol() {
-  const items = [
-    ["01","Application","L'application Android constitue l'interface utilisée par les membres."],
-    ["02","API Pal","Les échanges entre l'application et les services passent par une API web."],
-    ["03","Données","Les données de la plateforme sont gérées côté serveur avec Firebase / Firestore."],
-    ["04","Pal AI","L'assistant est intégré à l'expérience Pal et communique avec les services prévus à cet effet."]
-  ];
-  return <section className="section protocol-section" id="protocol"><div className="wrap protocol-wrap">
-    <div className="protocol-intro"><div className="eyebrow">ARCHITECTURE & TRANSPARENCE</div><h2>Le protocole<br/><span>Pal.</span></h2><p>Une architecture pensée autour d'une application, de services connectés et d'un espace de données centralisé.</p><div className="protocol-note"><LockKeyhole size={18}/><span>Les échanges avec les services web doivent être effectués via des connexions sécurisées HTTPS.</span></div></div>
-    <div className="protocol-steps">{items.map(([n,t,d])=><div className="protocol-step" key={n}><span className="step-number">{n}</span><div><h3>{t}</h3><p>{d}</p></div><Check size={17}/></div>)}</div>
-  </div></section>;
-}
-
-function About() {
-  return <section className="section about-section" id="about"><div className="wrap about-grid">
-    <div><div className="eyebrow">UNE VISION SANS FRONTIÈRES</div><h2>Né d'une idée.<br/><span>Construit pour demain.</span></h2><p>Pal est un projet indépendant qui ambitionne de réunir les conversations, le partage et l'intelligence artificielle au sein d'une même plateforme sociale.</p><div className="origin-stamp"><img className="origin-photo" src="/images/pal-origin.webp" alt="Illustration des horizons DRC-USA" /><b>DRC <span>—</span> USA</b><small>Une vision qui dépasse les frontières.</small><div>🇨🇩 <i>✦</i> 🇺🇸</div></div></div>
-    <div className="creator-card"><img className="creator-photo" src="/images/pal-creator.webp" alt="Portrait illustratif associé à la présentation du créateur" /><div className="creator-mark">P</div><div className="creator-label">À L'ORIGINE DU PROJET</div><h3>Firmin</h3><p>Créateur de Pal.</p><div className="creator-rule"></div><span>Une idée, une vision et l'ambition de construire un espace social connecté.</span></div>
-  </div></section>;
-}
-
-function FAQ() {
-  const [open,setOpen]=useState(0);
-  return <section className="section faq-section" id="support"><div className="wrap faq-wrap"><div><div className="eyebrow">BESOIN D'UN REPÈRE ?</div><h2>Les réponses<br/><span>à vos questions.</span></h2><p>Quelques informations utiles pour commencer avec Pal.</p><a href="#docs" className="text-link">Voir toute la documentation <ArrowRight size={17}/></a></div><div className="faq-list">{faqs.map(([q,a],i)=><div className={`faq-item ${open===i?"active":""}`} key={q}><button onClick={()=>setOpen(open===i?-1:i)}>{q}<ChevronDown size={18}/></button>{open===i&&<p>{a}</p>}</div>)}</div></div></section>;
+function Header({ user }) {
+  const [menu, setMenu] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMenu(false), [location.pathname, location.hash]);
+  const links = [["Accueil", "/"], ["À propos", "/a-propos"], ["Expertises", "/expertises"], ["Nos projets", "/projets"], ["Contact", "/contact"]];
+  return <header className="header"><div className="nav-shell">
+    <Brand />
+    <nav className={menu ? "nav nav-open" : "nav"} aria-label="Navigation principale">
+      {links.map(([label, to]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
+      <Link className="mobile-nav-cta" to={user ? "/assistant" : "/connexion"}>{user ? "Ouvrir mon espace" : "Espace personnel"}<ArrowUpRight size={16}/></Link>
+    </nav>
+    <div className="nav-right"><InstallButton compact/><Link to={user ? "/assistant" : "/connexion"} className="nav-login">{user ? "Mon espace" : "Connexion"}</Link><Link to={user ? "/assistant" : "/connexion"} className="button button-small">{user ? "Assistant" : "Nous rejoindre"}<ArrowUpRight size={15}/></Link></div>
+    <button className="menu-button" onClick={() => setMenu(v => !v)} aria-label="Ouvrir le menu">{menu ? <X/> : <Menu/>}</button>
+  </div></header>;
 }
 
 function Footer() {
-  return <footer className="footer"><div className="wrap"><div className="footer-main"><div><Logo/><p>Votre réseau. Votre univers.</p></div><div className="footer-links"><a href="#platform">Plateforme</a><a href="#docs">Documentation</a><a href="#protocol">Protocole Pal</a><a href="#support">Support</a></div><a className="btn btn-small" href={DOWNLOAD}><ArrowDown size={16}/> Télécharger</a></div><div className="footer-bottom"><span>Pal · DRC-USA 🇨🇩 🇺🇸</span><span>Créé par Firmin · © {new Date().getFullYear()} Pal. Tous droits réservés.</span><span>Un projet indépendant.</span></div></div></footer>;
+  return <footer className="footer"><div className="container footer-grid">
+    <div className="footer-about"><Brand/><p>Des idées ouvertes. Des technologies utiles. De nouvelles possibilités.</p><div className="socials"><a href="https://github.com/zenofirminx-pixel" target="_blank" rel="noreferrer" aria-label="GitHub"><Github size={18}/></a><a href={contactEmail ? `mailto:${contactEmail}` : "#contact"} aria-label="E-mail"><Mail size={18}/></a></div></div>
+    <div><b>Découvrir</b><Link to="/a-propos">À propos</Link><Link to="/expertises">Nos expertises</Link><Link to="/projets">Nos projets</Link></div>
+    <div><b>Accès rapide</b><Link to="/assistant">Assistant d'OpenAll</Link><Link to="/connexion">Espace personnel</Link><Link to="/contact">Contact</Link></div>
+    <div className="footer-install"><b>Emportez OpenAll</b><p>Installez notre expérience sur votre appareil.</p><InstallButton/></div>
+  </div><div className="container footer-bottom"><span>© {new Date().getFullYear()} OpenAll. Tous droits réservés.</span><span>Conçu pour ouvrir des possibilités.</span></div></footer>;
 }
 
-function App() {
-  return <><Header/><main><Hero/><Platform/><Features/><Docs/><Protocol/><About/><FAQ/><section className="final-cta"><div className="wrap cta-inner"><div><div className="eyebrow">VOTRE PROCHAIN ESPACE SOCIAL</div><h2>Prêt à entrer dans<br/><span>l'univers Pal ?</span></h2><p>Découvrez Pal sur Android et commencez votre expérience.</p></div><a className="btn btn-large" href={DOWNLOAD}><ArrowDown size={19}/> Télécharger Pal <ArrowUpRight size={18}/></a></div></section></main><Footer/><div className="sticky-download"><div><b>Pal pour Android</b><small>Version 1.0 · APK</small></div><a className="btn btn-small" href={DOWNLOAD}><ArrowDown size={16}/> Télécharger</a></div><AssistantDePal/></>;
+function Layout({ children, user }) { return <><Header user={user}/>{children}<Footer/></>; }
+function Eyebrow({ children }) { return <div className="eyebrow"><span className="eyebrow-dot"/>{children}</div>; }
+function PageIntro({ eyebrow, title, copy }) { return <section className="page-intro container"><Eyebrow>{eyebrow}</Eyebrow><h1>{title}</h1><p>{copy}</p></section>; }
+function FeatureCard({ icon: Icon, number, title, text }) { return <article className="feature-card"><div className="feature-top"><span>{number}</span><Icon size={22}/></div><h3>{title}</h3><p>{text}</p><span className="feature-arrow"><ArrowUpRight size={18}/></span></article>; }
+
+function Home({ user }) {
+  const apkSize = useApkSize();
+  return <Layout user={user}><main>
+    <section className="hero container"><div className="hero-copy"><Eyebrow>Une vision ouverte du numérique</Eyebrow><h1>Le futur ne se<br/>regarde pas.<br/><span>Il se construit.</span></h1><p>OpenAll imagine et développe des expériences numériques qui rapprochent les personnes, les idées et les opportunités.</p><div className="hero-actions"><Link className="button" to="/a-propos">Découvrir OpenAll <ArrowUpRight size={17}/></Link><Link className="button-text" to="/expertises">Explorer nos expertises <ArrowRight size={17}/></Link></div><div className="hero-footnote"><span className="status-pulse"/> Une entreprise tournée vers les possibilités de demain</div></div>
+      <div className="hero-art"><div className="hero-grid-lines"/><div className="hero-glow"/><div className="hero-logo-frame"><img src="/icons/openall-original.png" alt="Logo officiel OpenAll"/></div><div className="orbit-label orbit-label-one"><span/> IMAGINER</div><div className="orbit-label orbit-label-two">CONSTRUIRE <ArrowUpRight size={14}/></div><div className="hero-index">01 <i/> 04</div></div>
+    </section>
+    <section className="ticker"><div className="ticker-track"><span>TECHNOLOGIE</span><i/> <span>CRÉATIVITÉ</span><i/> <span>INTELLIGENCE</span><i/> <span>CONNEXION</span><i/> <span>TECHNOLOGIE</span><i/> <span>CRÉATIVITÉ</span><i/> <span>INTELLIGENCE</span><i/> <span>CONNEXION</span></div></section>
+    <section className="section container intro-block"><div className="section-side"><Eyebrow>01 — Qui nous sommes</Eyebrow><span className="side-line"/></div><div className="intro-main"><h2>Une vision ambitieuse.<br/><span>Un impact concret.</span></h2><div className="intro-bottom"><p>Nous croyons que la technologie doit être un levier de progrès : accessible, intuitive et pensée autour des besoins réels. OpenAll transforme cette conviction en produits et en expériences.</p><Link className="button-text" to="/a-propos">En savoir plus sur OpenAll <ArrowRight size={17}/></Link></div></div></section>
+    <section className="section expertise-section"><div className="container"><div className="section-heading"><div><Eyebrow>02 — Nos domaines d'action</Eyebrow><h2>Créer ce qui vient<br/><span>ensuite.</span></h2></div><Link className="button button-outline" to="/expertises">Nos expertises <ArrowUpRight size={16}/></Link></div><div className="feature-grid"><FeatureCard number="01" icon={Layers3} title="Produits numériques" text="Des applications et plateformes pensées pour des usages concrets, fluides et durables."/><FeatureCard number="02" icon={Cpu} title="Intelligence artificielle" text="Des expériences intelligentes qui rendent les outils et les connaissances plus accessibles."/><FeatureCard number="03" icon={Globe2} title="Écosystèmes connectés" text="Des solutions qui facilitent les interactions, les échanges et les services numériques."/></div></div></section>
+    <section className="project-section section" id="pal-messenger"><div className="container project-panel"><div className="project-copy"><Eyebrow>03 — Un projet de notre écosystème</Eyebrow><div className="project-brand"><img className="pal-app-icon" src="/images/pal-messenger-icon.png" alt="Icône de Pal Messenger"/><div className="pal-app-title"><span>Pal Messenger</span><small>Android · Application de communication</small><small className="apk-size">Taille de l’APK : {apkSize}</small></div></div><h2>La communication,<br/><span>plus proche.</span></h2><p>Pal Messenger est un projet de l'écosystème OpenAll : une application Android dédiée aux échanges et à la communication au quotidien.</p><div className="project-actions"><a className="button" href="/api/download"><Download size={17}/> Télécharger l'APK</a><span className="platform-note"><Smartphone size={16}/> Android · APK</span></div><small>Version 1.0 · Téléchargement depuis la release officielle de Pal.</small></div><div className="phone-stage"><div className="phone-orbit phone-orbit-a"/><div className="phone-orbit phone-orbit-b"/><div className="phone"><div className="phone-notch"/><div className="phone-status"><span>9:41</span><span>●●● ▰</span></div><div className="phone-heading"><img className="phone-avatar-image" src="/images/pal-messenger-icon.png" alt=""/><div><b>Pal Messenger</b><small>En ligne</small></div><span className="phone-menu">•••</span></div><div className="chat-date">AUJOURD'HUI</div><div className="chat-bubble incoming">Salut ! Tu es disponible ?</div><div className="chat-bubble outgoing">Oui, je suis là. Quoi de neuf ?</div><div className="chat-bubble incoming">Je voulais te partager une idée ✨</div><div className="chat-compose"><span>Écrire un message…</span><i>↑</i></div></div><div className="phone-caption"><span className="status-pulse"/> Un projet OpenAll</div></div></div></section>
+    <section className="manifesto section container"><div className="manifesto-mark"><img src="/icons/openall-512.png" alt=""/></div><Eyebrow>Notre conviction</Eyebrow><h2>La technologie devrait<br/><span>ouvrir des portes.</span></h2><p>Nous construisons avec curiosité, exigence et une idée simple : les meilleures innovations sont celles qui créent de nouvelles possibilités pour tous.</p><Link className="button button-outline" to="/a-propos">Notre vision <ArrowUpRight size={16}/></Link></section>
+    <section className="cta-band"><div className="container cta-inner"><div><Eyebrow>Construisons la suite</Eyebrow><h2>Une idée en tête ?<br/><span>Parlons-en.</span></h2></div><Link className="button" to="/contact">Contacter OpenAll <ArrowUpRight size={17}/></Link></div></section>
+  </main></Layout>;
 }
 
-export default App;
+function About({ user }) { return <Layout user={user}><main><PageIntro eyebrow="Notre identité" title={<>Nous sommes OpenAll.<br/><span>Ouverts aux possibles.</span></>} copy="Une entreprise qui explore les possibilités du numérique et les transforme en expériences utiles, accessibles et bien pensées."/><section className="section container about-story"><div className="about-number">01 / NOTRE VISION</div><div><h2>Faire de la technologie<br/><span>une opportunité.</span></h2><p>OpenAll porte une vision tournée vers l'innovation et l'utilité. Nous voulons créer des produits numériques qui répondent à des besoins réels, simplifient les usages et donnent aux idées les moyens de devenir concrètes.</p><p>Notre démarche repose sur la curiosité, la qualité d'exécution et la volonté de construire des solutions qui peuvent évoluer avec leurs utilisateurs.</p></div></section><section className="section values-section"><div className="container"><Eyebrow>Ce qui nous guide</Eyebrow><h2>Des principes qui<br/><span>orientent chaque projet.</span></h2><div className="values-grid"><FeatureCard number="01" icon={Lightbulb} title="Curiosité" text="Explorer, apprendre et rester ouverts aux nouvelles idées."/><FeatureCard number="02" icon={ShieldCheck} title="Exigence" text="Privilégier la fiabilité, la clarté et une expérience soignée."/><FeatureCard number="03" icon={Users} title="Utilité" text="Mettre les besoins des personnes au centre de la conception."/></div></div></section></main></Layout>; }
+
+function Users({ size=22 }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>; }
+
+function Expertise({ user }) { return <Layout user={user}><main><PageIntro eyebrow="Nos expertises" title={<>Des idées solides.<br/><span>Des solutions utiles.</span></>} copy="Nous réunissons conception produit, développement logiciel et technologies intelligentes pour faire émerger des expériences numériques cohérentes."/><section className="section container expertise-detail"><div className="expertise-row"><span>01</span><Layers3/><div><h2>Produits & plateformes numériques</h2><p>Concevoir et développer des applications et des services numériques qui simplifient les parcours et répondent à des usages précis.</p></div><span className="row-tag">Conception · Développement</span></div><div className="expertise-row"><span>02</span><Cpu/><div><h2>Intelligence artificielle</h2><p>Intégrer des expériences conversationnelles et des outils intelligents pour rendre l'information plus accessible et les interactions plus naturelles.</p></div><span className="row-tag">IA · Expériences</span></div><div className="expertise-row"><span>03</span><Globe2/><div><h2>Solutions connectées</h2><p>Créer des écosystèmes de services capables de communiquer entre eux et d'accompagner les usages sur plusieurs supports.</p></div><span className="row-tag">Services · Intégration</span></div></section><section className="section container expertise-note"><div className="note-icon"><Rocket/></div><div><Eyebrow>Notre approche</Eyebrow><h2>De la première idée<br/><span>à l'expérience réelle.</span></h2><p>Chaque projet commence par un besoin. Nous cherchons la bonne approche, construisons avec méthode et faisons évoluer les solutions à partir des usages.</p></div></section></main></Layout>; }
+
+function Projects({ user }) { const apkSize = useApkSize(); return <Layout user={user}><main><PageIntro eyebrow="Notre écosystème" title={<>Des projets qui<br/><span>prennent vie.</span></>} copy="Découvrez les initiatives numériques développées au sein de l'écosystème OpenAll."/><section className="section container projects-list"><article className="project-card"><div className="project-card-top"><span>PRODUIT · COMMUNICATION</span><span>01 / 01</span></div><div className="project-card-main"><div><div className="project-brand"><img className="pal-app-icon" src="/images/pal-messenger-icon.png" alt="Icône de Pal Messenger"/><div className="pal-app-title"><span>Pal Messenger</span><small>Android · Application de communication</small><small className="apk-size">Taille de l'APK : {apkSize}</small></div></div><h2>Rester connecté,<br/><span>simplement.</span></h2><p>Pal Messenger est une application Android de communication conçue pour faciliter les échanges entre personnes.</p><a className="button" href="/api/download"><Download size={17}/> Télécharger pour Android</a></div><div className="project-card-graphic"><div className="project-glow"/><img className="project-app-icon-large" src="/images/pal-messenger-icon.png" alt="Icône de Pal Messenger"/><span>PAL MESSENGER</span><small>Un projet de l'écosystème OpenAll</small></div></div></article></section></main></Layout>; }
+
+function Contact({ user }) { const [sent,setSent]=useState(false); const [form,setForm]=useState({name:"",email:"",subject:"",message:""}); const submit=e=>{e.preventDefault(); const body=`Nom : ${form.name}\nE-mail : ${form.email}\n\n${form.message}`; const href=`mailto:${contactEmail}?subject=${encodeURIComponent(form.subject || "Prise de contact — OpenAll")}&body=${encodeURIComponent(body)}`; if (!contactEmail) { setSent("L'adresse de contact n'est pas encore configurée. Vous pouvez renseigner VITE_CONTACT_EMAIL dans le fichier .env."); return; } window.location.href=href; setSent("Votre application e-mail va s'ouvrir pour envoyer votre message."); }; return <Layout user={user}><main><PageIntro eyebrow="Contact" title={<>Donnons vie à<br/><span>vos idées.</span></>} copy="Une question, une proposition ou une envie de collaboration ? Écrivez-nous."/><section className="section container contact-layout"><div className="contact-aside"><div className="contact-icon"><Mail/></div><h2>Entrons en<br/><span>conversation.</span></h2><p>Pour toute demande, utilisez le formulaire. Votre application e-mail préparera le message à envoyer.</p>{contactEmail && <a className="contact-email" href={`mailto:${contactEmail}`}>{contactEmail}<ArrowUpRight size={16}/></a>}<div className="contact-aside-bottom"><Globe2 size={18}/> OpenAll · Ouverts aux possibilités</div></div><form className="contact-form" onSubmit={submit}><label>Votre nom<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Nom complet"/></label><label>Votre e-mail<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="vous@exemple.com"/></label><label>Sujet<input value={form.subject} onChange={e=>setForm({...form,subject:e.target.value})} placeholder="Comment pouvons-nous vous aider ?"/></label><label>Votre message<textarea required rows="5" value={form.message} onChange={e=>setForm({...form,message:e.target.value})} placeholder="Parlez-nous de votre projet…"/></label><button className="button" type="submit">Préparer le message <ArrowUpRight size={17}/></button>{sent && <p className="form-feedback">{sent}</p>}</form></section></main></Layout>; }
+
+function AuthPage({ mode, user }) { const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [name,setName]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const navigate=useNavigate(); const isRegister=mode==="register"; useEffect(()=>{if(user) navigate("/assistant",{replace:true});},[user,navigate]); const run=async fn=>{setError("");setBusy(true);try{await fn();navigate("/assistant");}catch(e){setError(e.message || "Une erreur est survenue.");}finally{setBusy(false);}}; if(!firebaseConfigured) return <main className="auth-page"><div className="auth-card"><Brand/><h1>Configuration requise</h1><p>La configuration Firebase Web n'est pas encore renseignée. Ajoutez les variables VITE_FIREBASE_* dans le fichier .env.</p><Link className="button" to="/">Retour à l'accueil</Link></div></main>; return <main className="auth-page"><div className="auth-card"><Brand/><Eyebrow>Espace OpenAll</Eyebrow><h1>{isRegister?"Créer un compte.":"Heureux de vous revoir."}</h1><p>{isRegister?"Rejoignez votre espace personnel pour utiliser l'Assistant d'OpenAll.":"Connectez-vous pour accéder à l'Assistant d'OpenAll."}</p><form onSubmit={e=>{e.preventDefault();run(async()=>{if(isRegister){const credential=await createUserWithEmailAndPassword(auth,email,password);if(name.trim()) await updateProfile(credential.user,{displayName:name.trim()});}else await signInWithEmailAndPassword(auth,email,password);});}}>{isRegister&&<label>Nom affiché<input value={name} onChange={e=>setName(e.target.value)} placeholder="Votre nom" required/></label>}<label>Adresse e-mail<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label><label>Mot de passe<input type="password" autoComplete={isRegister?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Au moins 6 caractères" minLength="6" required/></label><button className="button auth-submit" disabled={busy}>{busy?"Patientez…":isRegister?"Créer mon compte":"Se connecter"}<ArrowRight size={17}/></button></form><div className="auth-separator"><span/>ou<span/></div><button className="google-button" onClick={()=>run(()=>signInWithPopup(auth,googleProvider))}><GoogleMark/> Continuer avec Google</button>{error&&<p className="error-message"><AlertCircle size={16}/>{error}</p>}<p className="auth-switch">{isRegister?"Déjà un compte ?":"Pas encore de compte ?"} <Link to={isRegister?"/connexion":"/inscription"}>{isRegister?"Se connecter":"Créer un compte"}</Link></p><small className="auth-legal"><LockKeyhole size={13}/> Connexion sécurisée avec Firebase Authentication.</small></div></main>; }
+function GoogleMark(){return <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.95 46.98 31.8 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>}
+
+function Assistant({ user }) {
+  const [history,setHistory]=useState([]); const [active,setActive]=useState(null); const [messages,setMessages]=useState([]); const [input,setInput]=useState(""); const [loading,setLoading]=useState(false); const [status,setStatus]=useState(""); const [error,setError]=useState(""); const [memories,setMemories]=useState([]); const [showMemory,setShowMemory]=useState(false); const [newMemory,setNewMemory]=useState({key:"",value:"",type:"fact"}); const [collapsed,setCollapsed]=useState(false); const bottom=useRef(null); const tokenRef=useRef(null);
+  const refreshToken=async()=>{if(!auth?.currentUser)throw new Error("Session expirée. Reconnectez-vous.");const token=await auth.currentUser.getIdToken();tokenRef.current=token;return token;};
+  const loadHistory=async()=>{const token=await refreshToken();const data=await apiRequest("/api/history",token);setHistory(Array.isArray(data.conversations)?data.conversations:[]);};
+  useEffect(()=>{loadHistory().catch(e=>setError(e.message));},[]);
+  useEffect(()=>{bottom.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
+  const chooseConversation=item=>{setActive(item.id);setMessages((item.messages||[]).map(m=>({role:m.type==="user"?"user":"assistant",content:m.text||""})));setError("");};
+  const createConversation=async()=>{setError("");try{const token=await refreshToken();const data=await apiRequest("/api/conversations",token,{method:"POST"});const item={id:data.convId,title:"Nouvelle conversation",messages:[],date:Date.now()};setHistory(prev=>[item,...prev]);setActive(item.id);setMessages([]);}catch(e){setError(e.message);}};
+  const send=async e=>{e?.preventDefault();const text=input.trim();if(!text||loading)return;setInput("");setError("");setLoading(true);setStatus("Réflexion en cours…");let convId=active;try{const token=await refreshToken();if(!convId){const created=await apiRequest("/api/conversations",token,{method:"POST"});convId=created.convId;setActive(convId);}setMessages(prev=>[...prev,{role:"user",content:text},{role:"assistant",content:""}]);await streamAssistant({token,convId,message:text,onStatus:setStatus,onText:chunk=>setMessages(prev=>{const copy=[...prev];const last=copy[copy.length-1];copy[copy.length-1]={...last,content:last.content+chunk};return copy;})});await loadHistory();}catch(e){setError(e.message);setMessages(prev=>prev.map((m,i)=>i===prev.length-1&&m.role==="assistant"&&!m.content?{...m,content:"Je n'ai pas pu terminer cette réponse."}:m));}finally{setLoading(false);setStatus("");}};
+  const deleteHistory=async()=>{if(!window.confirm("Supprimer toutes vos conversations ? Cette action est définitive."))return;try{const token=await refreshToken();await apiRequest("/api/deleteAll",token,{method:"POST"});setHistory([]);setActive(null);setMessages([]);}catch(e){setError(e.message);}};
+  const loadMemories=async()=>{try{const token=await refreshToken();const data=await apiRequest("/api/memory",token);setMemories(data.memories||[]);setShowMemory(true);}catch(e){setError(e.message);}};
+  const saveMemory=async e=>{e.preventDefault();try{const token=await refreshToken();await apiRequest("/api/memory",token,{method:"POST",body:JSON.stringify(newMemory)});setNewMemory({key:"",value:"",type:"fact"});const data=await apiRequest("/api/memory",token);setMemories(data.memories||[]);}catch(e){setError(e.message);}};
+  const removeMemory=async id=>{try{const token=await refreshToken();await apiRequest("/api/memory",token,{method:"DELETE",body:JSON.stringify({id})});setMemories(prev=>prev.filter(m=>m.id!==id));}catch(e){setError(e.message);}};
+  const sendRating=async rating=>{try{const token=await refreshToken();await apiRequest("/api/feedback",token,{method:"POST",body:JSON.stringify({type:"rating",rating})});setStatus("Merci pour votre retour.");}catch(e){setError(e.message);}};
+  const title=history.find(h=>h.id===active)?.title||"Assistant d'OpenAll";
+  return <main className="workspace"><aside className={`workspace-sidebar ${collapsed?"sidebar-collapsed":""}`}><div className="workspace-brand"><Brand compact/><button onClick={()=>setCollapsed(v=>!v)} aria-label="Réduire le panneau">{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button></div><button className="new-chat" onClick={createConversation}><Plus size={17}/><span>Nouvelle conversation</span></button><div className="sidebar-label">RÉCENT</div><div className="history-list">{history.map(item=><button key={item.id} className={active===item.id?"history-item active":"history-item"} onClick={()=>chooseConversation(item)}><MessageSquare size={16}/><span>{item.title||"Nouvelle conversation"}</span></button>)}</div><div className="sidebar-bottom"><button onClick={loadMemories}><Brain size={17}/><span>Ma mémoire</span></button><Link to="/" className="back-site"><Globe2 size={17}/><span>Site OpenAll</span></Link><div className="workspace-user"><div className="user-avatar">{(user.displayName||user.email||"O").slice(0,1).toUpperCase()}</div><div><b>{user.displayName||"Mon compte"}</b><small>{user.email}</small></div><button onClick={()=>signOut(auth)} aria-label="Déconnexion"><LogOut size={16}/></button></div></div></aside>
+    <section className="chat-area"><header className="chat-header"><div><span className="assistant-status"/><div><b>{title}</b><small>Assistant d'OpenAll</small></div></div><button className="chat-memory-button" onClick={loadMemories}><Brain size={16}/> Mémoire</button></header>
+      <div className="chat-scroll">{messages.length===0?<div className="chat-welcome"><div className="chat-logo"><img src="/icons/openall-192.png" alt=""/></div><Eyebrow>Assistant d'OpenAll</Eyebrow><h1>Que souhaitez-vous<br/><span>découvrir aujourd'hui ?</span></h1><p>Je peux vous renseigner sur OpenAll, ses activités, ses projets et ses services.</p><div className="suggestion-grid"><button onClick={()=>setInput("Présente-moi OpenAll et sa vision.")}>Présente-moi OpenAll <ArrowUpRight size={15}/></button><button onClick={()=>setInput("Quels sont les projets d'OpenAll ?")}>Les projets d'OpenAll <ArrowUpRight size={15}/></button><button onClick={()=>setInput("Quelles sont les expertises d'OpenAll ?")}>Nos expertises <ArrowUpRight size={15}/></button></div></div>:<div className="message-list">{messages.map((m,i)=><div key={i} className={`message-row ${m.role}`}><div className="message-avatar">{m.role==="assistant"?<img src="/icons/openall-192.png" alt=""/>:(user.displayName||"U").slice(0,1).toUpperCase()}</div><div className="message-content"><b>{m.role==="assistant"?"Assistant d'OpenAll":"Vous"}</b><p>{m.content || (loading&&i===messages.length-1?status:"")}</p>{m.role==="assistant"&&m.content&&i===messages.length-1&&<div className="message-tools"><button onClick={()=>sendRating("up")} aria-label="Réponse utile"><ThumbsUp size={15}/></button><button onClick={()=>sendRating("down")} aria-label="Réponse non utile"><ThumbsDown size={15}/></button></div>}</div></div>)}</div>}<div ref={bottom}/></div>
+      {error&&<div className="chat-error"><AlertCircle size={16}/>{error}<button onClick={()=>setError("")}><X size={15}/></button></div>}
+      <form className="chat-composer" onSubmit={send}><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Écrivez votre message à l'Assistant d'OpenAll…" rows="1"/><button className="send-button" disabled={!input.trim()||loading} aria-label="Envoyer"><Send size={18}/></button><small>Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne</small></form>
+    </section>
+    {showMemory&&<div className="modal-backdrop" onClick={()=>setShowMemory(false)}><section className="memory-modal" onClick={e=>e.stopPropagation()}><header><div><Eyebrow>Personnalisation</Eyebrow><h2>Ma mémoire</h2></div><button onClick={()=>setShowMemory(false)}><X/></button></header><p className="memory-description">Consultez et gérez les informations que l'assistant peut utiliser pour personnaliser ses réponses.</p><form className="memory-form" onSubmit={saveMemory}><input value={newMemory.key} onChange={e=>setNewMemory({...newMemory,key:e.target.value})} placeholder="Clé (ex. preference)" required minLength="2" maxLength="50"/><input value={newMemory.value} onChange={e=>setNewMemory({...newMemory,value:e.target.value})} placeholder="Valeur à mémoriser" required maxLength="500"/><select value={newMemory.type} onChange={e=>setNewMemory({...newMemory,type:e.target.value})}><option value="fact">Fait</option><option value="preference">Préférence</option><option value="identity">Identité</option></select><button className="button"><Plus size={16}/> Ajouter</button></form><div className="memory-list">{memories.map(m=><div className="memory-item" key={m.id}><div><b>{m.key}</b><p>{m.value}</p><small>{m.type}</small></div><button onClick={()=>removeMemory(m.id)} aria-label="Supprimer"><Trash2 size={16}/></button></div>)}{memories.length===0&&<p className="empty-state">Aucune mémoire enregistrée pour le moment.</p>}</div></section></div>}
+  </main>;
+}
+
+function NotFound({user}) { return <Layout user={user}><main className="not-found container"><span>404</span><h1>Cette page est introuvable.</h1><p>Le lien que vous avez suivi n'existe pas ou a été déplacé.</p><Link className="button" to="/">Retour à l'accueil <ArrowRight size={17}/></Link></main></Layout>; }
+
+export default function App(){const [user,setUser]=useState(null);const [authReady,setAuthReady]=useState(false);useEffect(()=>{if(!auth){setAuthReady(true);return;}return onAuthStateChanged(auth,account=>{setUser(account);setAuthReady(true);});},[]);const location=useLocation();useEffect(()=>{if(location.hash){setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView({behavior:"smooth"}),100);}else window.scrollTo({top:0,behavior:"instant"});},[location.pathname,location.hash]);if(!authReady)return <div className="app-loading"><div className="loading-mark"><img src="/icons/openall-192.png" alt=""/></div><span>OpenAll</span></div>;return <Routes><Route path="/" element={<Home user={user}/>}/><Route path="/a-propos" element={<About user={user}/>}/><Route path="/expertises" element={<Expertise user={user}/>}/><Route path="/projets" element={<Projects user={user}/>}/><Route path="/contact" element={<Contact user={user}/>}/><Route path="/connexion" element={<AuthPage mode="login" user={user}/>}/><Route path="/inscription" element={<AuthPage mode="register" user={user}/>}/><Route path="/assistant" element={user?<Assistant user={user}/>:<AuthPage mode="login" user={user}/>}/><Route path="*" element={<NotFound user={user}/>}/></Routes>;}
