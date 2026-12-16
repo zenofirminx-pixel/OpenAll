@@ -1,23 +1,32 @@
 import { initializeApp } from "firebase/app";
-import { getAnalytics, isSupported } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
+import { getAnalytics, isSupported } from "firebase/analytics";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyC0_65NdbQFsuGQJa6eVh1tjZCzRLrmWRo",
-  authDomain: "sora-21d86.firebaseapp.com",
-  projectId: "sora-21d86",
-  storageBucket: "sora-21d86.firebasestorage.app",
-  messagingSenderId: "919826283685",
-  appId: "1:919826283685:web:81adc294251b34a6ce614c",
-  measurementId: "G-Y4VV2HM8T4"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
 };
 
-const app = initializeApp(firebaseConfig);
+export const firebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+  firebaseConfig.authDomain &&
+  firebaseConfig.projectId &&
+  firebaseConfig.appId
+);
 
-export const auth = getAuth(app);
+const app = firebaseConfigured ? initializeApp(firebaseConfig) : null;
 
-export const analytics = isSupported()
-  .then((supported) => supported ? getAnalytics(app) : null)
-  .catch(() => null);
+export const auth = app ? getAuth(app) : null;
+
+export const analytics = app
+  ? isSupported()
+      .then(supported => supported ? getAnalytics(app) : null)
+      .catch(() => null)
+  : Promise.resolve(null);
 
 export default app;
