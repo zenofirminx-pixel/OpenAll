@@ -15,7 +15,7 @@ import { auth, firebaseConfigured } from "./firebase";
 import { apiRequest, streamAssistant } from "./api";
 
 const BRAND = "OpenAll";
-const contactEmail = import.meta.env.VITE_CONTACT_EMAIL || "";
+const contactEmail = import.meta.env.VITE_CONTACT_EMAIL || "firminphinees@gmail.com";
 
 function useApkSize() {
   const [size, setSize] = useState("chargement…");
