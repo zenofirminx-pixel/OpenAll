@@ -1,8 +1,8 @@
 # OpenAll — site officiel
 
-Frontend React + Vite + JSX du site vitrine OpenAll, avec PWA, authentification Firebase, espace Assistant et téléchargement de Pal Messenger.
+Site officiel OpenAll construit avec React, Vite et JSX. Le projet contient la vitrine de l'entreprise, les pages de connexion/inscription, l'espace de discussion avec l'Assistant OpenAll, l'historique, la mémoire et le téléchargement de Pal Messenger.
 
-## Installation
+## Installation locale
 
 ```bash
 npm install
@@ -10,48 +10,40 @@ cp .env.example .env
 npm run dev
 ```
 
-## Configuration
+## Variables Vercel / .env
 
-Renseigner dans `.env` :
-- `VITE_API_BASE_URL` : URL du backend OpenAll déployé.
-- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` : configuration de l'application Web Firebase du projet `sora-21d86`.
-- `VITE_CONTACT_EMAIL` : adresse publique de contact, facultative.
+- `VITE_API_BASE_URL` : URL publique du backend OpenAll déployé.
+- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` : configuration CLIENTE de Firebase Authentication du projet `sora-21d86`. Ces valeurs publiques servent uniquement au SDK navigateur pour connecter/créer le compte et obtenir un ID token. Le serveur OpenAll vérifie ce token avec ses propres identifiants Admin, qui ne doivent jamais être exposés dans le frontend.
+- `VITE_CONTACT_EMAIL` : adresse de contact facultative.
 
-Ne jamais placer de compte de service Firebase Admin, clé privée ou secret serveur dans les variables `VITE_*`.
+Ne jamais placer de clé privée, de compte de service Firebase Admin, de clé OpenRouter ou de secret backend dans une variable `VITE_*`.
 
-## Routes backend utilisées
+## Fonctionnalités réellement connectées au backend
 
-Conformément au backend fourni :
-- `POST /api/conversations` : création d'une conversation.
-- `POST /api/chat` : réponse SSE de l'assistant.
-- `GET /api/history` : historique.
-- `POST /api/deleteAll` : suppression de toutes les conversations.
-- `GET /api/memory` : lecture de la mémoire.
-- `DELETE /api/memory` : suppression d'une mémoire.
-- `GET /api/auth/me` et `POST /api/auth/logout` : vérification et fin de session côté API.
-- `GET /api/health` : route disponible, non nécessaire au rendu du site.
+L'utilisateur se connecte depuis `/connexion` ou crée son compte depuis `/inscription` avec Firebase Authentication. Une fois connecté, le frontend récupère un Firebase ID token et l'envoie au backend dans `Authorization: Bearer <token>`.
+
+L'espace `/assistant` utilise les routes présentes dans le backend OpenAll :
+
+- `POST /api/conversations` : crée une conversation et renvoie `convId`.
+- `POST /api/chat` : envoie le message et reçoit la réponse en Server-Sent Events (SSE).
+- `GET /api/history` : charge les conversations et leurs messages enregistrés.
+- `POST /api/deleteAll` : supprime l'historique de conversations.
+- `GET /api/memory` : lit les mémoires de l'utilisateur.
+- `POST /api/memory` : ajoute une mémoire explicite.
+- `DELETE /api/memory` : supprime une mémoire par son identifiant.
+- `POST /api/feedback` : transmet une évaluation de réponse, si le service e-mail du backend est configuré.
+- `GET /api/auth/me` et `POST /api/auth/logout` : vérification de session et endpoint de déconnexion côté API. La déconnexion Firebase effective est faite dans le navigateur.
+
+Le flux SSE du backend émet les événements de statut et de contenu ; le frontend prend en charge `status`, `content`, `text` et `delta`.
 
 ## Téléchargement de Pal Messenger
 
-Le frontend inclut `api/download.js`, une fonction Vercel qui relaie le fichier APK de la release GitHub fournie. Le bouton de la section Pal Messenger pointe vers `/api/download`. Le nom de fichier téléchargé est `Pal-Android-v1.0.apk`.
-
-L'authentification côté navigateur utilise Firebase Authentication et envoie un Firebase ID token en `Authorization: Bearer <token>`.
+Le fichier `api/download.js` reprend le handler CommonJS fourni : GET uniquement, même URL GitHub Release et même nom de fichier `Pal-Android-v1.0.apk`. Le bouton pointe vers `/api/download`. La taille est obtenue séparément par `api/apk-size.js`, qui interroge la release avec HEAD ; le handler de téléchargement reste inchangé.
 
 ## PWA et identité visuelle
 
-Le logo officiel fourni est utilisé comme favicon, icône Apple Touch, icônes PWA 192×192 et 512×512, ainsi que dans l’interface. Le manifeste définit un affichage standalone avec un fond et un thème noirs. Le service worker met en cache l’enveloppe de base du site.
+Le logo officiel blanc à quatre pétales sur fond noir est utilisé sans recoloration comme icône OpenAll, favicon et icône PWA. L'application conserve le thème noir, le texte blanc et le bleu `#087BFF` pour les actions.
 
-## Notes d'intégration
+## Limites connues du backend actuel
 
-- Le backend fourni ne contient pas de route publique pour les demandes de contact, les actualités ou les services. Le formulaire de contact ouvre donc le client e-mail si `VITE_CONTACT_EMAIL` est défini.
-- La route `/api/feedback` du backend est privée et réservée aux retours authentifiés de l'assistant ; elle n'est pas présentée comme un formulaire public de contact.
-- Le format exact des événements SSE dépend du service d'assistant. Le client lit les champs `text`, `content` ou `delta`. Vérifier le premier flux réel et ajuster ce mapping si le service émet un autre nom de champ.
-- La liste `/api/history` ne fournit pas nécessairement le contenu des messages. L'interface affiche les conversations retournées par l'API, mais l'ouverture d'une ancienne conversation ne reconstitue pas les messages en l'absence d'une route de détail.
-- La configuration Firebase Web doit être créée/récupérée dans Firebase Console. Le ZIP backend ne contient pas cette configuration client.
-
-
-## Identité visuelle et Pal Messenger
-
-Le site utilise un thème sombre : fond noir, textes blancs et bleu `#087BFF` pour les actions. Le logo OpenAll (fleur blanche sur fond noir) est conservé sans recoloration pour la marque et la PWA.
-
-La section Pal Messenger utilise l'icône fournie dans `public/images/pal-messenger-icon.png`. La taille réelle de l'APK est récupérée à la demande via une requête `HEAD` sur `/api/download` et affichée sous le nom de l'application lorsqu'elle est fournie par l'hébergement de la release.
+Le backend inspecté expose la conversation texte et la mémoire, mais pas de route d'envoi de pièces jointes pour `/api/chat`. Le frontend ne prétend donc pas envoyer des images ou documents à l'assistant tant que cette capacité n'est pas ajoutée côté serveur. Le formulaire Contact prépare un e-mail via le client mail de l'utilisateur ; il ne prétend pas envoyer un formulaire à une route API inexistante.
