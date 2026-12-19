@@ -1,4 +1,4 @@
-const CACHE = "openall-shell-v3";
+const CACHE = "openall-shell-v4";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/openall-192.png", "/icons/openall-512.png", "/images/pal-messenger-icon.png"];
 self.addEventListener("install", event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL))));
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))));
