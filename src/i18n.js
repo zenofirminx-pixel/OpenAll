@@ -7,6 +7,10 @@ export const supportedLanguages = [
 
 const dictionaries = {
   "en": {
+    "Chargement des versions…": "Loading versions…",
+    "Versions indisponibles.": "Versions unavailable.",
+    "Aucune version disponible.": "No version available.",
+    "Choisir une version": "Choose a version",
     "Accueil": "Home",
     "À propos": "About",
     "Expertises": "Expertise",
@@ -176,6 +180,10 @@ const dictionaries = {
     "Une erreur est survenue.": "An error occurred."
   },
   "es": {
+    "Chargement des versions…": "Cargando versiones…",
+    "Versions indisponibles.": "Versiones no disponibles.",
+    "Aucune version disponible.": "Ninguna versión disponible.",
+    "Choisir une version": "Elegir una versión",
     "Accueil": "Inicio",
     "À propos": "Acerca de",
     "Expertises": "Especialidades",
@@ -294,6 +302,10 @@ const dictionaries = {
     "Conçu pour ouvrir des possibilités.": "Diseñado para abrir posibilidades."
   },
   "pt": {
+    "Chargement des versions…": "Carregando versões…",
+    "Versions indisponibles.": "Versões indisponíveis.",
+    "Aucune version disponible.": "Nenhuma versão disponível.",
+    "Choisir une version": "Escolher uma versão",
     "Accueil": "Início",
     "À propos": "Sobre",
     "Expertises": "Especialidades",

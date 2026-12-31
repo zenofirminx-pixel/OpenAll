@@ -1,41 +1,26 @@
+const { pipeline } = require('node:stream/promises');
 const { Readable } = require('node:stream');
+const { withApks } = require('../lib/releases/handler');
 
-module.exports = async function handler(req, res) {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
-    return res.status(405).end('Method not allowed');
-  }
+// OpenAll relaie le fichier : le navigateur ne quitte jamais la plateforme.
+module.exports = withApks(async (req, res, apks) => {
+  const apk = req.query.id
+    ? apks.find((item) => String(item.id) === req.query.id)
+    : apks.find((item) => !item.prerelease);
+  if (!apk) return res.status(404).json({ error: 'Version introuvable.' });
 
   try {
-    const url = 'https://github.com/zenofirminx-pixel/Pal-apk/releases/download/v1.2026.0/app-debug.apk';
-
-    const response = await fetch(url, {
-      redirect: 'follow'
-    });
-
-    if (!response.ok || !response.body) {
-      return res.status(502).send('Impossible de récupérer le fichier APK.');
-    }
-
-    const size = response.headers.get('content-length');
+    const file = await fetch(apk.url);
+    if (!file.ok || !file.body) return res.status(502).json({ error: 'APK indisponible.' });
 
     res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-    res.setHeader('Content-Disposition', 'attachment; filename="Pal-Android-v1.0.apk"');
+    res.setHeader('Content-Disposition', `attachment; filename="${apk.name.replace(/[^\w.-]/g, '_')}"`);
+    res.setHeader('Content-Length', apk.bytes);
     res.setHeader('Cache-Control', 'no-store');
-
-    if (size) {
-      res.setHeader('Content-Length', size);
-    }
-
-    Readable.fromWeb(response.body).pipe(res);
-
+    await pipeline(Readable.fromWeb(file.body), res);
   } catch (error) {
-    console.error('Pal download error:', error);
-
-    if (!res.headersSent) {
-      res.status(500).send('Erreur pendant le téléchargement de Pal.');
-    } else {
-      res.end();
-    }
+    console.error('Download error:', error.message);
+    if (res.headersSent) return res.destroy();
+    return res.status(502).json({ error: 'Téléchargement impossible.' });
   }
-};
+});
